@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Search, FileDown } from "lucide-react";
+import { Plus, Search, FileDown, Printer } from "lucide-react";
 import { useInvoices } from "../../api/hooks";
 import { formatCurrency, formatDateTime, statusBadge } from "../../utils/format";
+import { useAuthStore } from "../../store/authStore";
+import { useToastStore } from "../../store/toastStore";
 import EmptyState from "../../components/ui/EmptyState";
 import { PageSpinner } from "../../components/ui/Spinner";
 
@@ -13,7 +15,10 @@ export default function InvoiceList() {
   const [type, setType] = useState("");
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
+  const [pdfLoadingId, setPdfLoadingId] = useState(null);
   const navigate = useNavigate();
+  const { token } = useAuthStore();
+  const { showToast } = useToastStore();
 
   const { data: invoices = [], isLoading } = useInvoices({
     type: type || undefined,
@@ -26,8 +31,53 @@ export default function InvoiceList() {
 
   if (isLoading) return <PageSpinner />;
 
-  const downloadPDF = (id, no) => {
-    window.open(`/api/billing/invoices/${id}/pdf`, "_blank");
+  const fetchPdfBlob = async (id) => {
+    const res = await fetch(`/api/billing/invoices/${id}/pdf`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) throw new Error("Not authenticated or invoice not found");
+    return res.blob();
+  };
+
+  const downloadPDF = async (id, no) => {
+    setPdfLoadingId(id);
+    try {
+      const blob = await fetchPdfBlob(id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${no}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      showToast("Failed to download PDF", "error");
+    } finally {
+      setPdfLoadingId(null);
+    }
+  };
+
+  const printPDF = async (id) => {
+    setPdfLoadingId(id);
+    try {
+      const blob = await fetchPdfBlob(id);
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, "_blank");
+      if (win) {
+        win.addEventListener("load", () => {
+          win.print();
+          URL.revokeObjectURL(url);
+        });
+      } else {
+        URL.revokeObjectURL(url);
+        showToast("Allow popups to print", "warning");
+      }
+    } catch {
+      showToast("Failed to print", "error");
+    } finally {
+      setPdfLoadingId(null);
+    }
   };
 
   return (
@@ -94,13 +144,24 @@ export default function InvoiceList() {
                   <td className="td text-amber-600">{parseFloat(inv.amount_due) > 0 ? formatCurrency(inv.amount_due) : "-"}</td>
                   <td className="td"><span className={statusBadge(inv.status)}>{inv.status}</span></td>
                   <td className="td" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      className="btn-icon"
-                      title="Download PDF"
-                      onClick={() => downloadPDF(inv.id, inv.invoice_no)}
-                    >
-                      <FileDown className="h-4 w-4" />
-                    </button>
+                    <div className="flex gap-1">
+                      <button
+                        className="btn-icon"
+                        title="Print"
+                        disabled={pdfLoadingId === inv.id}
+                        onClick={() => printPDF(inv.id)}
+                      >
+                        <Printer className="h-4 w-4" />
+                      </button>
+                      <button
+                        className="btn-icon"
+                        title="Download PDF"
+                        disabled={pdfLoadingId === inv.id}
+                        onClick={() => downloadPDF(inv.id, inv.invoice_no)}
+                      >
+                        <FileDown className="h-4 w-4" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

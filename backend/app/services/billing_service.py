@@ -2,7 +2,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from datetime import datetime, timezone, timedelta
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
+from sqlalchemy import select
 from fastapi import HTTPException, status
 
 from app.models.billing import Invoice, InvoiceItem, Payment, Udhaar, InvoiceType, InvoiceStatus, PaymentMode, UdhaarStatus
@@ -49,6 +49,10 @@ async def create_invoice(data: InvoiceCreate, staff_id: int, db: AsyncSession) -
     igst_total = Decimal("0")
     invoice_items_data = []
 
+    is_sale = data.type == InvoiceType.SALE
+    is_return = data.type == InvoiceType.RETURN
+    is_estimate = data.type == InvoiceType.ESTIMATE
+
     # Validate and compute line items
     for line in data.items:
         result = await db.execute(select(Item).where(Item.id == line.item_id, Item.is_active == True))
@@ -56,9 +60,12 @@ async def create_invoice(data: InvoiceCreate, staff_id: int, db: AsyncSession) -
         if not item:
             raise HTTPException(status_code=404, detail=f"Item {line.item_id} not found")
 
-        stock_result = await db.execute(select(Stock).where(Stock.item_id == item.id))
-        stock = stock_result.scalar_one_or_none()
-        if stock is None or stock.qty_on_hand < line.qty:
+        stock = None
+        if not is_estimate:
+            stock_result = await db.execute(select(Stock).where(Stock.item_id == item.id))
+            stock = stock_result.scalar_one_or_none()
+
+        if is_sale and (stock is None or stock.qty_on_hand < line.qty):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Insufficient stock for {item.name}. Available: {stock.qty_on_hand if stock else 0}",
@@ -126,17 +133,25 @@ async def create_invoice(data: InvoiceCreate, staff_id: int, db: AsyncSession) -
     db.add(invoice)
     await db.flush()
 
-    # Deduct stock atomically
+    # Update stock based on invoice type
     for item_data in invoice_items_data:
         stock = item_data["stock"]
-        result = await db.execute(
-            update(Stock)
-            .where(Stock.id == stock.id, Stock.qty_on_hand >= item_data["qty"])
-            .values(qty_on_hand=Stock.qty_on_hand - item_data["qty"])
-            .returning(Stock.id)
-        )
-        if not result.scalar_one_or_none():
-            raise HTTPException(status_code=409, detail=f"Stock changed during transaction for {item_data['item_name']}")
+
+        if is_sale:
+            await db.refresh(stock)
+            if stock.qty_on_hand < item_data["qty"]:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Insufficient stock for {item_data['item_name']}. Available: {stock.qty_on_hand}",
+                )
+            stock.qty_on_hand -= item_data["qty"]
+        elif is_return:
+            if stock:
+                await db.refresh(stock)
+                stock.qty_on_hand += item_data["qty"]
+            else:
+                db.add(Stock(item_id=item_data["item_id"], variant_id=None, qty_on_hand=item_data["qty"]))
+        # ESTIMATE: no stock changes
 
         db.add(InvoiceItem(
             invoice_id=invoice.id,

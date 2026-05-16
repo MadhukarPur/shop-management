@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, X, Plus, Minus, Printer, UserPlus } from "lucide-react";
+import { Search, X, Plus, Minus, Printer, UserPlus, FileDown, CheckCircle } from "lucide-react";
 import { useItemSearch, useCustomerSearch, useCreateInvoice, useCreateCustomer } from "../../api/hooks";
 import { useToastStore } from "../../store/toastStore";
+import { useAuthStore } from "../../store/authStore";
 import { formatCurrency, formatQty } from "../../utils/format";
 import Modal from "../../components/ui/Modal";
 
@@ -26,6 +27,7 @@ function calcLine(item) {
 export default function NewInvoice() {
   const navigate = useNavigate();
   const { showToast } = useToastStore();
+  const { token } = useAuthStore();
   const createInvoice = useCreateInvoice();
   const createCustomer = useCreateCustomer();
 
@@ -38,6 +40,8 @@ export default function NewInvoice() {
   const [amountReceived, setAmountReceived] = useState("");
   const [notes, setNotes] = useState("");
   const [invoiceType, setInvoiceType] = useState("SALE");
+  const [successInvoice, setSuccessInvoice] = useState(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
 
   // Search state
   const [itemQuery, setItemQuery] = useState("");
@@ -95,6 +99,67 @@ export default function NewInvoice() {
   const received = parseFloat(amountReceived) || 0;
   const balanceDue = grandTotal - received;
 
+  const resetForm = () => {
+    setCartItems([]);
+    setCustomer(null);
+    setWalkIn(true);
+    setInvoiceDiscount(0);
+    setPaymentMode("CASH");
+    setAmountReceived("");
+    setNotes("");
+    setInvoiceType("SALE");
+    setSuccessInvoice(null);
+  };
+
+  const fetchPdfBlob = async (invoiceId) => {
+    const res = await fetch(`/api/billing/invoices/${invoiceId}/pdf`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) throw new Error("Failed to load PDF");
+    return res.blob();
+  };
+
+  const handleDownloadPdf = async (inv) => {
+    setPdfLoading(true);
+    try {
+      const blob = await fetchPdfBlob(inv.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${inv.invoice_no}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      showToast("Failed to download PDF", "error");
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+
+  const handlePrint = async (inv) => {
+    setPdfLoading(true);
+    try {
+      const blob = await fetchPdfBlob(inv.id);
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, "_blank");
+      if (win) {
+        win.addEventListener("load", () => {
+          win.print();
+          URL.revokeObjectURL(url);
+        });
+      } else {
+        URL.revokeObjectURL(url);
+        showToast("Allow popups to print", "warning");
+      }
+    } catch {
+      showToast("Failed to print", "error");
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+
   const handleSubmit = async () => {
     if (cartItems.length === 0) { showToast("Add at least one item", "warning"); return; }
     if (received <= 0 && balanceDue > 0 && walkIn) { showToast("Enter amount received", "warning"); return; }
@@ -117,8 +182,7 @@ export default function NewInvoice() {
 
     try {
       const invoice = await createInvoice.mutateAsync(payload);
-      showToast(`Invoice ${invoice.invoice_no} created!`, "success");
-      navigate(`/billing/${invoice.id}`);
+      setSuccessInvoice(invoice);
     } catch (err) {
       showToast(err.response?.data?.message || "Failed to create invoice", "error");
     }
@@ -432,6 +496,58 @@ export default function NewInvoice() {
             <button className="btn-primary" onClick={handleAddCustomer}>Add Customer</button>
           </div>
         </div>
+      </Modal>
+
+      {/* Invoice Success Modal */}
+      <Modal open={!!successInvoice} onClose={resetForm} title="Invoice Created" size="sm">
+        {successInvoice && (
+          <div className="space-y-5">
+            <div className="flex flex-col items-center gap-2 py-2">
+              <CheckCircle className="h-12 w-12 text-emerald-500" />
+              <p className="text-lg font-bold font-mono text-slate-900">{successInvoice.invoice_no}</p>
+              <p className="text-sm text-slate-500">
+                Grand Total: <span className="font-semibold text-slate-800">{formatCurrency(successInvoice.grand_total)}</span>
+                {parseFloat(successInvoice.amount_due) > 0 && (
+                  <span className="ml-2 text-amber-600">· Balance due: {formatCurrency(successInvoice.amount_due)}</span>
+                )}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                className="btn-secondary flex items-center justify-center gap-2 py-3"
+                onClick={() => handleDownloadPdf(successInvoice)}
+                disabled={pdfLoading}
+              >
+                <FileDown className="h-4 w-4" />
+                {pdfLoading ? "Loading…" : "Download PDF"}
+              </button>
+              <button
+                className="btn-secondary flex items-center justify-center gap-2 py-3"
+                onClick={() => handlePrint(successInvoice)}
+                disabled={pdfLoading}
+              >
+                <Printer className="h-4 w-4" />
+                {pdfLoading ? "Loading…" : "Print"}
+              </button>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                className="btn-ghost flex-1"
+                onClick={resetForm}
+              >
+                New Invoice
+              </button>
+              <button
+                className="btn-primary flex-1"
+                onClick={() => navigate(`/billing/${successInvoice.id}`)}
+              >
+                View Invoice
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

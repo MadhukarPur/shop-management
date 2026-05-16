@@ -37,8 +37,12 @@ async def new_invoice(
     db: AsyncSession = Depends(get_db),
     current_staff: Staff = Depends(get_current_staff),
 ):
-    async with db.begin():
+    try:
         invoice = await create_invoice(data, current_staff.id, db)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
     return await _get_inv(db, invoice.id)
 
 
@@ -90,8 +94,12 @@ async def cancel_invoice_endpoint(
     db: AsyncSession = Depends(get_db),
     current_staff: Staff = Depends(require_roles(StaffRole.ADMIN, StaffRole.MANAGER)),
 ):
-    async with db.begin():
+    try:
         invoice = await cancel_invoice(invoice_id, current_staff.id, db)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
     return await _get_inv(db, invoice.id)
 
 

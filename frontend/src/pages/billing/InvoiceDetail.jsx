@@ -12,11 +12,61 @@ export default function InvoiceDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { showToast } = useToastStore();
-  const { staff } = useAuthStore();
+  const { staff, token } = useAuthStore();
   const [showCancel, setShowCancel] = useState(false);
+  const [pdfLoading, setPdfLoading] = useState(false);
 
   const { data: invoice, isLoading } = useInvoice(id);
   const cancelInvoice = useCancelInvoice();
+
+  const fetchPdfBlob = async () => {
+    const res = await fetch(`/api/billing/invoices/${id}/pdf`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) throw new Error("Failed to load PDF");
+    return res.blob();
+  };
+
+  const handleDownloadPdf = async () => {
+    setPdfLoading(true);
+    try {
+      const blob = await fetchPdfBlob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${invoice.invoice_no}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      showToast("Failed to download PDF", "error");
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+
+  const handlePrint = async () => {
+    setPdfLoading(true);
+    try {
+      const blob = await fetchPdfBlob();
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, "_blank");
+      if (win) {
+        win.addEventListener("load", () => {
+          win.print();
+          URL.revokeObjectURL(url);
+        });
+      } else {
+        URL.revokeObjectURL(url);
+        showToast("Allow popups to print", "warning");
+      }
+    } catch {
+      showToast("Failed to print", "error");
+    } finally {
+      setPdfLoading(false);
+    }
+  };
 
   if (isLoading) return <PageSpinner />;
   if (!invoice) return <div className="text-center py-16 text-slate-400">Invoice not found</div>;
@@ -51,8 +101,11 @@ export default function InvoiceDetail() {
               <XCircle className="h-4 w-4" /> Cancel Invoice
             </button>
           )}
-          <button className="btn-secondary" onClick={() => window.open(`/api/billing/invoices/${id}/pdf`, "_blank")}>
-            <FileDown className="h-4 w-4" /> Download PDF
+          <button className="btn-secondary" onClick={handlePrint} disabled={pdfLoading}>
+            <Printer className="h-4 w-4" /> {pdfLoading ? "Loading…" : "Print"}
+          </button>
+          <button className="btn-secondary" onClick={handleDownloadPdf} disabled={pdfLoading}>
+            <FileDown className="h-4 w-4" /> {pdfLoading ? "Loading…" : "Download PDF"}
           </button>
         </div>
       </div>
