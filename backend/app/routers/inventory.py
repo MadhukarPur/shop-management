@@ -117,10 +117,7 @@ async def create_item(
     stock = Stock(item_id=item.id, qty_on_hand=Decimal("0"))
     db.add(stock)
     await db.commit()
-    await db.refresh(item)
-    item.stock = stock
-    item.variants = []
-    return item
+    return await _load_item(db, item.id, with_relations=True)
 
 
 @router.get("/items/{item_id}", response_model=ItemOut)
@@ -139,11 +136,7 @@ async def update_item(
     for field, value in data.model_dump(exclude_none=True).items():
         setattr(item, field, value)
     await db.commit()
-    await db.refresh(item)
-    stock_r = await db.execute(select(Stock).where(Stock.item_id == item.id))
-    item.stock = stock_r.scalar_one_or_none()
-    item.variants = []
-    return item
+    return await _load_item(db, item.id, with_relations=True)
 
 
 @router.delete("/items/{item_id}", status_code=204)
