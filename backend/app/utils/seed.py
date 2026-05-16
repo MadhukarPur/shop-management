@@ -31,7 +31,7 @@ DEFAULT_SETTINGS = {
     "shop_state": "Maharashtra",
     "currency_symbol": "₹",
     "invoice_prefix": "RRT",
-    "invoice_next_number": "1",
+    "invoice_next_number": "13",
     "loyalty_rate": "1",
     "udhaar_due_days": "30",
     "receipt_footer": "Thank you for shopping with us!\n* Exchange applicable within 7 days (Clothes & Shoes only).\n* Items must be unused with all tags intact.\n* Credit notes valid for 6 months from date of issue.",

@@ -55,6 +55,8 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
+    import traceback
+    traceback.print_exc()
     return _error_response(500, "internal_error", "An unexpected error occurred")
 
 
