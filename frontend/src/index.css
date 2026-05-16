@@ -1,0 +1,120 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Theme CSS variables - RGB triplets for use with Tailwind opacity modifiers */
+:root {
+  --primary-50: 239 246 255;
+  --primary-100: 219 234 254;
+  --primary-200: 191 219 254;
+  --primary-300: 147 197 253;
+  --primary-400: 96 165 250;
+  --primary-500: 59 130 246;
+  --primary-600: 37 99 235;
+  --primary-700: 29 78 216;
+}
+
+@layer components {
+  /* Buttons */
+  .btn-primary {
+    @apply inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 transition-colors;
+  }
+  .btn-danger {
+    @apply inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 transition-colors;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-primary-500 transition-colors;
+  }
+  .btn-icon {
+    @apply inline-flex items-center justify-center rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-500 transition-colors;
+  }
+
+  /* Inputs */
+  .input {
+    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-slate-50 disabled:text-slate-500;
+  }
+  .input-sm {
+    @apply block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500;
+  }
+  .label {
+    @apply block text-sm font-medium text-slate-700 mb-1;
+  }
+
+  /* Badges */
+  .badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+  .badge-green  { @apply badge bg-emerald-100 text-emerald-800; }
+  .badge-red    { @apply badge bg-red-100 text-red-800; }
+  .badge-amber  { @apply badge bg-amber-100 text-amber-800; }
+  .badge-blue   { @apply badge bg-blue-100 text-blue-800; }
+  .badge-violet { @apply badge bg-violet-100 text-violet-800; }
+  .badge-gray   { @apply badge bg-slate-100 text-slate-700; }
+  .badge-primary { @apply badge bg-primary-100 text-primary-700; }
+
+  /* Cards */
+  .card {
+    @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+  }
+  .card-hover {
+    @apply card hover:shadow-md transition-shadow cursor-pointer;
+  }
+  .stat-card {
+    @apply card p-5;
+  }
+
+  /* Table */
+  .table-wrap {
+    @apply overflow-x-auto rounded-xl border border-slate-200 bg-white;
+  }
+  .th {
+    @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200;
+  }
+  .td {
+    @apply px-4 py-3 text-sm text-slate-700 border-b border-slate-100;
+  }
+  .tr-hover {
+    @apply hover:bg-slate-50 transition-colors;
+  }
+
+  /* Page layout */
+  .page-header   { @apply mb-6 flex items-center justify-between; }
+  .page-title    { @apply text-2xl font-bold text-slate-900; }
+  .page-subtitle { @apply text-sm text-slate-500 mt-0.5; }
+  .section-label { @apply text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2; }
+
+  /* Skeleton */
+  .skeleton {
+    @apply animate-pulse rounded bg-slate-200;
+  }
+
+  /* Spinner */
+  .spinner-primary {
+    @apply animate-spin rounded-full border-2 border-slate-200 border-t-primary-600;
+  }
+
+  /* Nav active */
+  .nav-active {
+    @apply bg-primary-600/10 text-primary-700 font-semibold;
+  }
+  .nav-active-bar {
+    @apply absolute left-0 top-1 bottom-1 w-1 rounded-r bg-primary-600;
+  }
+}
+
+/* PIN dots */
+.pin-dot {
+  @apply h-4 w-4 rounded-full bg-gray-200 transition-all duration-150;
+}
+.pin-dot.filled {
+  @apply bg-blue-600 scale-110;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
