@@ -15,6 +15,7 @@ from app.routers.customers import router as customers_router
 from app.routers.billing import router as billing_router, udhaar_router
 from app.routers.reports import router as reports_router
 from app.routers.settings import router as settings_router
+from app.routers.setup import router as setup_router
 
 app = FastAPI(
     title="Shop Management API",
@@ -78,6 +79,7 @@ app.include_router(billing_router, prefix="/api")
 app.include_router(udhaar_router, prefix="/api")
 app.include_router(reports_router, prefix="/api")
 app.include_router(settings_router, prefix="/api")
+app.include_router(setup_router, prefix="/api")
 
 
 @app.get("/health")

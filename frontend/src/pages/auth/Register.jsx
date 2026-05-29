@@ -250,6 +250,105 @@ function Step4({ pin, setPin, pin2, setPin2, pinError, onBack, onFinish, loading
   );
 }
 
+// ── Step 5: Seeding progress ─────────────────────────────────────────────────
+
+const BIZ_META = {
+  GARMENTS:    { icon: "👕", color: "from-indigo-500 to-blue-600",   things: ["fabrics","kurtis","sarees","customers","suppliers","invoices"] },
+  RESTAURANT:  { icon: "🍽️", color: "from-orange-500 to-red-500",    things: ["menu items","daily specials","customers","suppliers","orders"] },
+  PHARMACY:    { icon: "💊", color: "from-green-500 to-teal-600",    things: ["medicines","OTC products","customers","suppliers","invoices"] },
+  GROCERY:     { icon: "🛒", color: "from-emerald-500 to-green-600", things: ["staples","household items","customers","suppliers","bills"] },
+  ELECTRONICS: { icon: "📱", color: "from-blue-500 to-cyan-600",     things: ["mobiles","accessories","customers","suppliers","invoices"] },
+  SALON:       { icon: "✂️", color: "from-purple-500 to-pink-600",   things: ["services","products","clients","suppliers","billing history"] },
+  HARDWARE:    { icon: "🔧", color: "from-orange-600 to-amber-600",  things: ["tools","materials","customers","suppliers","purchase orders"] },
+  FOOTWEAR:    { icon: "👟", color: "from-indigo-500 to-violet-600", things: ["shoes","sandals","customers","suppliers","sale records"] },
+};
+
+// phase: "loading" | "done" | "error"
+function StepSeed({ bizType, phase, seedResult, seedError, onGoToDashboard }) {
+  const meta = BIZ_META[bizType] || BIZ_META.GARMENTS;
+
+  return (
+    <div className="text-center py-4">
+      {/* Icon */}
+      <div className={`relative mx-auto mb-6 h-24 w-24 rounded-3xl bg-gradient-to-br ${meta.color} flex items-center justify-center shadow-xl`}>
+        <span className="text-5xl">{meta.icon}</span>
+        {phase === "loading" && (
+          <span className="absolute -bottom-1 -right-1 flex h-6 w-6">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-50" />
+            <span className="relative inline-flex h-6 w-6 rounded-full bg-white/80 items-center justify-center">
+              <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
+            </span>
+          </span>
+        )}
+      </div>
+
+      {phase === "done" && seedResult && (
+        <>
+          <h2 className="text-2xl font-extrabold text-gray-800 mb-2">Your shop is ready! 🎉</h2>
+          <p className="text-gray-500 text-sm mb-6">
+            Loaded <strong>{seedResult.items} products</strong>, <strong>{seedResult.customers} customers</strong>,{" "}
+            <strong>{seedResult.suppliers} suppliers</strong> and <strong>{seedResult.invoices} invoices</strong> — tailored for your{" "}
+            {BUSINESS_TYPES.find(b => b.key === bizType)?.label || bizType} business.
+          </p>
+          <div className="grid grid-cols-4 gap-3 mb-6">
+            {[
+              { label: "Products",  val: seedResult.items,     icon: "📦" },
+              { label: "Customers", val: seedResult.customers, icon: "👥" },
+              { label: "Suppliers", val: seedResult.suppliers, icon: "🏭" },
+              { label: "Invoices",  val: seedResult.invoices,  icon: "🧾" },
+            ].map(({ label, val, icon }) => (
+              <div key={label} className="rounded-xl bg-gray-50 border border-gray-100 p-3">
+                <div className="text-xl mb-1">{icon}</div>
+                <div className="text-lg font-bold text-gray-800">{val}</div>
+                <div className="text-xs text-gray-400">{label}</div>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-gray-400">Taking you to your dashboard…</p>
+        </>
+      )}
+
+      {phase === "error" && (
+        <>
+          <h2 className="text-2xl font-extrabold text-gray-800 mb-2">Almost there!</h2>
+          <p className="text-gray-500 text-sm mb-6">
+            {seedError || "Sample data couldn't be loaded, but your shop is ready to use."}
+          </p>
+          <button
+            onClick={onGoToDashboard}
+            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-8 py-3 text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-md"
+          >
+            Open My Shop →
+          </button>
+        </>
+      )}
+
+      {phase === "loading" && (
+        <>
+          <h2 className="text-2xl font-extrabold text-gray-800 mb-2">Personalising your shop…</h2>
+          <p className="text-gray-500 text-sm mb-8">
+            Loading realistic {BUSINESS_TYPES.find(b => b.key === bizType)?.label || bizType} data so your dashboard looks live from day one.
+          </p>
+          <div className="space-y-2 text-left max-w-xs mx-auto">
+            {meta.things.map((thing, i) => (
+              <div key={thing} className="flex items-center gap-3">
+                <span className={`h-5 w-5 rounded-full flex items-center justify-center text-xs flex-shrink-0 ${
+                  i === 0 ? "bg-blue-600 text-white animate-pulse" : "bg-gray-100 text-gray-400"
+                }`}>
+                  {i === 0 ? "⟳" : i + 1}
+                </span>
+                <span className={`text-sm ${i === 0 ? "text-gray-800 font-semibold" : "text-gray-400"}`}>
+                  Loading {thing}…
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ── Main wizard ──────────────────────────────────────────────────────────────
 
 export default function Register() {
@@ -266,6 +365,11 @@ export default function Register() {
   const [pinError, setPinError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Step-5 state: "loading" | "done" | "error"
+  const [seedPhase, setSeedPhase] = useState("loading");
+  const [seedResult, setSeedResult] = useState(null);
+  const [seedError, setSeedError] = useState(null);
+
   const validateStep3 = () => {
     const errs = {};
     if (!form.shopName.trim()) errs.shopName = "Shop name is required";
@@ -281,53 +385,108 @@ export default function Register() {
 
   const handleFinish = async () => {
     if (pin.length !== 4) { setPinError("PIN must be 4 digits"); return; }
-    if (pin !== pin2) { setPinError("PINs do not match"); return; }
+    if (pin !== pin2)      { setPinError("PINs do not match");    return; }
     setPinError("");
     setLoading(true);
 
     try {
-      // 1. Update admin PIN — log in first with default PIN to get a token
-      const loginRes = await client.post("/auth/pin-login", { username: "admin", pin: "1234" });
+      // 1. Login — try the default PIN first.
+      //    If that fails (PIN was already changed in a previous attempt),
+      //    fall back to the user's entered PIN so retries never get stuck.
+      let loginRes;
+      try {
+        loginRes = await client.post("/auth/pin-login", { username: "admin", pin: "1234" });
+      } catch {
+        loginRes = await client.post("/auth/pin-login", { username: "admin", pin });
+      }
       const token = loginRes.data.access_token;
+      const adminId = loginRes.data.staff.id;
 
       // 2. Save shop settings
       await client.put(
         "/settings/bulk",
         {
-          shop_name: form.shopName.trim(),
-          shop_address: form.shopAddress.trim(),
-          shop_phone: form.shopPhone.trim(),
-          shop_gstin: form.shopGstin.trim().toUpperCase(),
-          shop_state: form.shopState,
+          shop_name:     form.shopName.trim(),
+          shop_address:  form.shopAddress.trim(),
+          shop_phone:    form.shopPhone.trim(),
+          shop_gstin:    form.shopGstin.trim().toUpperCase(),
+          shop_state:    form.shopState,
           business_type: bizType,
-          language: lang,
+          language:      lang,
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      // 3. Update admin PIN if different from default
-      const adminId = loginRes.data.staff.id;
-      if (pin !== "1234") {
-        await client.post(
-          `/staff/${adminId}/reset-pin`,
-          { pin },
-          { headers: { Authorization: `Bearer ${token}` } }
+      // 3. Set admin PIN (always — idempotent if unchanged)
+      await client.post(
+        `/staff/${adminId}/reset-pin`,
+        { pin },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      // 4. Login with the (possibly new) PIN to get a fresh token
+      const finalRes = await client.post("/auth/pin-login", { username: "admin", pin });
+      const finalToken = finalRes.data.access_token;
+
+      // 5. Store auth — user is now logged in regardless of what happens next
+      setAuth(finalToken, finalRes.data.staff);
+
+      // 6. Switch to the seeding progress screen
+      setSeedPhase("loading");
+      setSeedResult(null);
+      setSeedError(null);
+      setStep(5);
+
+      // 7. Seed sample data — failure here is non-fatal; user is already authenticated
+      try {
+        const seedRes = await client.post(
+          "/setup/seed-sample-data",
+          { business_type: bizType },
+          { headers: { Authorization: `Bearer ${finalToken}` } }
         );
+        setSeedResult(seedRes.data.seeded);
+        setSeedPhase("done");
+        // Brief pause so the user sees the success tiles, then navigate
+        await new Promise(r => setTimeout(r, 2000));
+        navigate("/");
+      } catch (seedErr) {
+        // Sample data failed — but the user IS authenticated, so let them proceed
+        const msg = seedErr?.response?.data?.message || seedErr?.response?.data?.detail;
+        setSeedError(typeof msg === "string" ? msg : "Sample data couldn't be loaded. Your shop is ready to use!");
+        setSeedPhase("error");
       }
 
-      // 4. Sign in with (potentially new) PIN
-      const finalRes = await client.post("/auth/pin-login", { username: "admin", pin });
-      setAuth(finalRes.data.access_token, finalRes.data.staff);
-      navigate("/");
-    } catch {
-      // Fallback: if default PIN doesn't work, still try to save settings after login
-      setPinError("Setup failed. If the admin PIN was already changed, please log in manually.");
+    } catch (err) {
+      // Auth/settings failed — stay on step 4 with an error message
+      const detail = err?.response?.data?.message || err?.response?.data?.detail;
+      setPinError(
+        typeof detail === "string"
+          ? detail
+          : "Connection failed. Make sure the server is running and try again."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   const STEP_LABELS = ["Welcome", "Business Type", "Shop Details", "Admin PIN"];
+
+  // Step 5 — full-screen seeding progress (no wizard chrome)
+  if (step === 5) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-900 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+          <StepSeed
+            bizType={bizType}
+            phase={seedPhase}
+            seedResult={seedResult}
+            seedError={seedError}
+            onGoToDashboard={() => navigate("/")}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-900 flex items-center justify-center p-4">
